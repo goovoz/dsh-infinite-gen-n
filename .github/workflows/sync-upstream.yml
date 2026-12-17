@@ -3,7 +3,7 @@ name: Sync upstream (guarded)
 on:
   schedule:
     # Hourly, off the top of the hour to reduce scheduler delay.
-    - cron: '17 * * * *'
+    - cron: '17 */6 * * *'
   workflow_dispatch:
 
 permissions:
