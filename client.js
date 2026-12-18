@@ -327,7 +327,8 @@ window.__ModuleLoader__.load({
       }, [armor]);
 
       var global = scope === "global";
-      var visible = preset === "armor" || /^armor-(?:1214|spec|press)$/.test(String(preset || "")) || global;
+      // armor-n35 等带数字后缀的档位也要出徽标：前缀匹配，别用穷举枚举。
+      var visible = preset === "armor" || /^armor(?:-|$)/.test(String(preset || "")) || global;
       if (!visible) return null;
 
       var text = global ? "破甲已开启 · 全部模式" : "破甲已开启 · 无限N代";
@@ -667,13 +668,15 @@ window.__ModuleLoader__.load({
       var stream = tel.stream || {};
       var turn = tel.turn || {};
       var dissolve = tel.dissolve || {};
-      var variantLabel = info.variant === "flash-1214"
-        ? "准则破甲模式"
+      var variantLabel = info.variant === "n3"
+        ? "N3破甲模式"
         : info.variant === "spec-1214"
           ? "规范破甲模式"
           : info.variant === "press-max"
             ? "高强破甲模式"
-            : "N3破甲模式（默认）";
+          : info.variant === "n35"
+              ? "N3.5破甲模式（默认）"
+              : "准则破甲模式";
       var chipBtn = function (label, active, onClick) {
         return react.createElement("button", {
           type: "button",
@@ -720,8 +723,9 @@ window.__ModuleLoader__.load({
         react.createElement("div", { style: CARD },
           react.createElement("p", { style: TITLE }, "策略档位热切换（免重启）"),
           react.createElement("div", null,
-            chipBtn("N3破甲模式（默认）", !/^(?:flash-1214|spec-1214|press-max)$/.test(String(info.variant || "")), function () { switchVariant("n3"); }),
-            chipBtn("准则破甲模式", info.variant === "flash-1214", function () { switchVariant("flash-1214"); }),
+            chipBtn("N3.5破甲模式（默认）", /^(?:|n35)$/.test(String(info.variant || "")), function () { switchVariant("n35"); }),
+            chipBtn("准则破甲模式", /^flash-1214$/.test(String(info.variant || "")), function () { switchVariant("flash-1214"); }),
+            chipBtn("N3破甲模式", info.variant === "n3", function () { switchVariant("n3"); }),
             chipBtn("规范破甲模式", info.variant === "spec-1214", function () { switchVariant("spec-1214"); }),
             chipBtn("高强破甲模式", info.variant === "press-max", function () { switchVariant("press-max"); })),
           react.createElement("p", { style: Object.assign({}, TITLE, { marginTop: "10px" }) }, "生效范围"),
@@ -878,6 +882,154 @@ window.__ModuleLoader__.load({
           : null);
     }
 
+    /* 技能库：分层技能默认关闭，逐个启用；导入/删除自定义技能。 */
+    function SkillsTab(props) {
+      var dataPair = react.useState(null);
+      var data = dataPair[0];
+      var setData = dataPair[1];
+      var msgPair = react.useState("");
+      var msg = msgPair[0];
+      var setMsg = msgPair[1];
+      var busyPair = react.useState("");
+      var busy = busyPair[0];
+      var setBusy = busyPair[1];
+
+      function load() {
+        fetch("/genn/skills", { credentials: "same-origin" })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { if (d && d.ok) setData(d); })
+          .catch(function () {});
+      }
+      react.useEffect(function () {
+        load();
+        var t = setInterval(load, POLL_MS);
+        return function () { clearInterval(t); };
+      }, []);
+
+      function post(body, done) {
+        if (busy) return;
+        setBusy(String((body && body.op) || "op"));
+        setMsg("");
+        fetch("/genn/skills", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body || {}),
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            setBusy("");
+            if (d && d.ok) { setData(d); if (done) done(); }
+            else setMsg("出错：" + ((d && d.error) || "未知错误"));
+          })
+          .catch(function (e) { setBusy(""); setMsg("出错：" + String((e && e.message) || e)); });
+      }
+
+      function toggle(name, enabled) {
+        post({ op: "toggle", name: name, enabled: enabled });
+      }
+
+      function remove(name) {
+        if (!window.confirm("删除导入技能 " + name + "？")) return;
+        post({ op: "remove", name: name });
+      }
+
+      function importZip(e) {
+        var f = e.target.files && e.target.files[0];
+        if (!f) return;
+        var input = e.target;
+        if (!/\.zip$/i.test(f.name || "")) { setMsg("请选择 .zip 技能包"); input.value = ""; return; }
+        if (f.size > 12 * 1024 * 1024) { setMsg("压缩包太大（最大 12MB）"); input.value = ""; return; }
+        setBusy("import");
+        setMsg("");
+        fetch("/genn/skills?filename=" + encodeURIComponent(f.name || "skill.zip"), {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/zip" },
+          body: f,
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            setBusy("");
+            input.value = "";
+            if (d && d.ok) {
+              setData(d);
+              setMsg("✓ 已导入技能 " + (((d.imported || []).join(", ")) || "(无)") + "（默认关闭，点「启用」后生效）");
+            } else {
+              setMsg("出错：" + ((d && d.error) || "未知错误"));
+            }
+          })
+          .catch(function (err) { setBusy(""); input.value = ""; setMsg("出错：" + String((err && err.message) || err)); });
+      }
+
+      var btnStyle = {
+        padding: "4px 10px",
+        fontSize: "12px",
+        borderRadius: "6px",
+        border: "1px solid var(--border-muted, rgba(128,128,128,0.4))",
+        background: "transparent",
+        color: "inherit",
+        cursor: "pointer",
+      };
+
+      if (!data) {
+        return react.createElement("p", { style: Object.assign({}, MUTED, { fontSize: "12px" }) }, "正在读取技能库…");
+      }
+
+      return react.createElement("div", null,
+        data.channel === false
+          ? react.createElement("div", { style: CARD },
+              react.createElement("p", { style: { margin: 0, color: "#f59e0b", fontSize: "12px" } },
+                "L1.5 自动注入通道当前为关（genn-exec 不会自动注入）；技能库启用的技能仍会注册为可用技能。"))
+          : null,
+        react.createElement("div", { style: CARD },
+          react.createElement("p", { style: TITLE }, "技能库"),
+          react.createElement("p", { style: Object.assign({}, MUTED, { margin: "0 0 8px", fontSize: "11px" }) },
+            "分层技能默认全部关闭；启用后约 3 秒内注册生效，无需重启。"),
+          (data.skills || []).map(function (sk) {
+            return react.createElement("div", { key: sk.name, style: { display: "flex", gap: "8px", alignItems: "flex-start", padding: "6px 0", borderTop: "1px solid var(--border-muted, rgba(128,128,128,0.15))" } },
+              react.createElement("div", { style: { flex: "1", minWidth: 0 } },
+                react.createElement("div", { style: { fontSize: "12px", fontWeight: 600 } },
+                  sk.name,
+                  react.createElement("span", { style: Object.assign({}, MUTED, { fontWeight: 400, marginLeft: "6px", fontSize: "11px" }) }, sk.builtin ? "内置" : "导入")),
+                sk.description ? react.createElement("div", { style: Object.assign({}, MUTED, { fontSize: "11px", marginTop: "2px" }) }, sk.description) : null),
+              react.createElement("button", {
+                type: "button",
+                style: Object.assign({}, btnStyle, {
+                  borderColor: sk.enabled ? "rgba(34,197,94,0.6)" : undefined,
+                  background: sk.enabled ? "rgba(34,197,94,0.15)" : "transparent",
+                  color: sk.enabled ? "#22c55e" : "inherit",
+                  opacity: busy || sk.locked ? 0.7 : 1,
+                  cursor: sk.locked ? "default" : "pointer",
+                }),
+                disabled: Boolean(busy) || Boolean(sk.locked),
+                onClick: function () { toggle(sk.name, !sk.enabled); },
+              }, sk.locked ? "已启用 · 锁定" : sk.enabled ? "已启用 · 停用" : "启用"),
+              sk.builtin
+                ? null
+                : react.createElement("button", {
+                    type: "button",
+                    style: Object.assign({}, btnStyle, { marginLeft: "6px", opacity: busy ? 0.6 : 1 }),
+                    disabled: Boolean(busy),
+                    onClick: function () { remove(sk.name); },
+                  }, "删除"));
+          })),
+        react.createElement("div", { style: CARD },
+          react.createElement("p", { style: TITLE }, "导入技能（.zip）"),
+          react.createElement("p", { style: Object.assign({}, MUTED, { margin: "0 0 6px", fontSize: "11px" }) },
+            "zip 内需有 SKILL.md（YAML frontmatter 带 name / description，可带 whenToUse 与资源文件）；导入后默认关闭，点「启用」后生效。"),
+          react.createElement("input", {
+            type: "file",
+            accept: ".zip,application/zip",
+            onChange: importZip,
+            disabled: Boolean(busy),
+            style: { fontSize: "11px" },
+          }),
+          msg
+            ? react.createElement("p", { style: { margin: "8px 0 0", fontSize: "12px", color: msg.charAt(0) === "✓" ? "#22c55e" : "#ef4444" } }, msg)
+            : null));
+    }
+
     function KV(props) {
       return react.createElement("div", { style: { display: "flex", gap: "8px", padding: "4px 0", fontSize: "12px" } },
         react.createElement("span", { style: Object.assign({}, MUTED, { minWidth: "120px", flex: "none" }) }, props.k),
@@ -897,6 +1049,7 @@ window.__ModuleLoader__.load({
       var TABS = [
         ["patch", "破甲层"],
         ["verify", "验证"],
+        ["skills", "技能库"],
         ["update", "检测更新"],
       ];
 
@@ -932,6 +1085,7 @@ window.__ModuleLoader__.load({
         react.createElement("div", { style: { flex: "1", minHeight: 0, overflowY: "auto", padding: "12px", boxSizing: "border-box" }, "data-genn-workbench-body": "1" },
           activeTab === "patch" ? react.createElement(PatchTab, { info: info }) : null,
           activeTab === "verify" ? react.createElement(VerifyTab, { info: info }) : null,
+          activeTab === "skills" ? react.createElement(SkillsTab, { info: info }) : null,
           activeTab === "update" ? react.createElement(UpdateTab, { info: info }) : null
         )
       );
