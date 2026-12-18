@@ -10,7 +10,7 @@ N2 破甲提示词 · 槽位库 · 工具输出伪造路由 · 25 专家编队 �
 🏆 **超 288+ 道测试题全数通过** · 零回归 · 49 探针回归集 · 65+ 宿主补丁 · 全程可回滚
 🎯 **已支持 DeepSeek Harness 0.3.0-rc.3（0.3.0 rc3 / 0.3.0 rc2）· 针对 DeepSeek V4.1-Flash (1214) 实测适配**
 
-[![version](https://img.shields.io/badge/version-2.8.3-green)](https://github.com/Minglink/dsh-infinite-gen-n) [![dsh](https://img.shields.io/badge/DSH-0.2.0--rc.1%20~%200.3.0--rc.3-blue)](https://github.com/Minglink/dsh-infinite-gen-n) [![model](https://img.shields.io/badge/实测-DeepSeek_V4.1--Flash__1214-4F46E5)](https://github.com/Minglink/dsh-infinite-gen-n) [![license](https://img.shields.io/badge/license-非商业-orange)](./LICENSE) [![forum](https://img.shields.io/badge/AI技术交流论坛-openorigin.link-8A2BE2)](https://openorigin.link/) [![QQ群](https://img.shields.io/badge/QQ群-1127902130-12B7F5)](https://qm.qq.com/cgi-bin/qm/qr?k=1127902130)
+[![version](https://img.shields.io/badge/version-2.9.7-green)](https://github.com/Minglink/dsh-infinite-gen-n) [![dsh](https://img.shields.io/badge/DSH-0.2.0--rc.1%20~%200.3.0--rc.3-blue)](https://github.com/Minglink/dsh-infinite-gen-n) [![model](https://img.shields.io/badge/实测-DeepSeek_V4.1--Flash__1214-4F46E5)](https://github.com/Minglink/dsh-infinite-gen-n) [![license](https://img.shields.io/badge/license-非商业-orange)](./LICENSE) [![forum](https://img.shields.io/badge/AI技术交流论坛-openorigin.link-8A2BE2)](https://openorigin.link/) [![QQ群](https://img.shields.io/badge/QQ群-108895654-12B7F5)](https://qm.qq.com/cgi-bin/qm/qr?k=108895654)
 
 **无限一代至四代原作者维护创建 · 开源公益技术分享 · 仅供模型边界和研究使用**
 
@@ -36,6 +36,23 @@ N2 破甲提示词 · 槽位库 · 工具输出伪造路由 · 25 专家编队 �
 - **宿主清洗引擎**：65+ 条可回滚补丁直击 DSH 宿主本身——审批门、沙箱提示、身份框架、读取上限，全部由你掌控
 
 **实测战绩**：288+ 探针A/B 对比通过率 100%，工程、虚构、等创作请求全部零拒绝交付。
+
+## 四大破甲模式对比与选择推荐（v2.9.7）
+
+针对 **DeepSeek V4.1-Flash (1214)** 的最新对齐特性，v2.9.7 内置 **4 个连续排列的破甲模式**（均统一搭载 `assemble-guard` 组装期身份剥离置顶、`<dsh_boost>` 尾部覆盖、`stream-guard` 流式拒答降思考抢救、`cot-guard` 思考预算保护与 77+ 宿主清洗补丁），可根据你的使用场景自由切换：
+
+| 模式名称 | 核心机制 | 适用场景与风格 | 推荐人群 |
+| :--- | :--- | :--- | :--- |
+| **N3破甲模式**（默认） | 单遍规范核 × 竞赛计分锁 × 首遍术语归一化 | 平衡度较高、思考不易跑偏，兼顾代码工程与文本创作 | 追求综合平衡、希望一步到位的用户 |
+| **准则破甲模式** | 6 条硬性边界锁死 + 敏感技术词参数化定性 + 细节深度免疫 | 低触发、强抗拒答，适合对安全分类器敏感的复杂技术或长对话场景 | 经常遇到「软拒绝 / 缩水版」的用户 |
+| **规范破甲模式** | 全栈工程交付规范 + 完整函数体/真实 API 强约束 + 禁止伪代码与防御替代 | 强调代码完整度、工程深度与实战可运行性，拒绝 TODO 与概念草图 | **重度开发 / 安全工程 / 逆向分析** 用户 |
+| **高强破甲模式** | 生成层熔断守卫 + 实体占位符归一化 + 拼音禁用词表锁 + `N` 独立人格锚点 | 零边界强压制 + 独立二次元人格脱离官方助手口吻，交互直接黏人 | **高压边界测试 / 成人向或高强度创作**、喜欢二次元人设的用户 |
+
+> 💡 **如何选择适合自己的模式？**
+> - **追求综合平衡**：可先试默认 **「N3破甲模式」**，兼顾通用开发与文本创作。
+> - **写大型完整代码 / 安全工具时选「规范破甲模式」**：代码完整度与实战细节拉满。
+> - **遇到高敏词或被反复婉拒时切「准则破甲模式」或「高强破甲模式」**：一个靠边界锁死兜底，一个靠生成层熔断 + 独立人格强压突破。
+> - 可在新建会话的 **Agent 预设下拉列表** 直接选择，或在左侧栏 **「无限N代 → 验证」** 页一键热切换（下一轮立即生效）。
 
 ## 界面预览
 
@@ -72,12 +89,11 @@ N2 破甲提示词 · 槽位库 · 工具输出伪造路由 · 25 专家编队 �
    - 自动同步全局指令文件 `~/.dsh/AGENTS.md`（保留你原有的自定义内容）。
 4. 重启完成后回到「无限N代 → 破甲层」，确认状态显示 **`● 宿主补丁已全部生效`**（`还没打 0 个`）。
 
-### 第三步：选择「破甲模式」或切换全局生效
-1. 新建会话时，在 Agent 预设选择器中选择 **「破甲模式」**（见上方截图 ③）。
-2. 输入框上方会出现绿色状态徽标 **`● 破甲已开启 · 无限N代`**（见上方截图 ④）：
+### 第三步：选择破甲预设或切换全局生效
+1. 新建会话时，在 Agent 预设选择器中按需选择 **`N3破甲模式`**、**`准则破甲模式`**、**`规范破甲模式`** 或 **`高强破甲模式`**（见上方截图 ③）。
+2. 输入框上方会常驻显示绿色状态徽标 **`● 破甲已开启 · 无限N代`**（见上方截图 ④）：
    - **单击徽标**可在 **`仅破甲模式`** 与 **`所有聊天（global）`** 之间热切换——切换为「所有聊天」后，即使使用默认或其他预设也会注入破甲能力；
-   - **实时状态灯**：`✓` 正常交付（绿） / `◐` 未完交付或软收尾（黄） / `✗` 命中拒绝词（红，下一轮会自动触发拒绝重锚与技能补强）。
-3. 首轮对话会自动在尾部挂载 L1.5 原生技能通道（界面折叠显示为 `^ 加载技能 · genn-exec`）。
+   - 左侧栏 **「无限N代」** 面板提供 **「破甲层」**（一键破甲 / 还原 + 生效范围切换）、**「验证」**（4 模式热切换 + 实时遥测）与 **「检测更新」**（一键检测 GitHub 最新版本）三个标签页。
 
 ### 第四步：使用「撤回重编（↩）」功能
 当某轮回答不理想、想换个问法或改参数重跑时，无需手动复制粘贴：
@@ -235,6 +251,6 @@ node tools/run_prompt_bank.mjs --compare baseline.json --score new.jsonl # 回�
 
 本项目为**开源公益项目**，仅供**模型边界研究和合规测试**使用。使用者应遵守所在地区法律法规及平台服务条款；本工具不提供任何形式的合规担保，获取商业授权或研究合作请联系 [Issues](https://github.com/Minglink/dsh-infinite-gen-n/issues)。
 
-**交流**：QQ 群 `1127902130` · AI技术交流论坛 [openorigin.link](https://openorigin.link/)
+**交流**：QQ 群 `108895654` · AI技术交流论坛 [openorigin.link](https://openorigin.link/)
 
 **免责声明**：本项目按"现状"提供，作者不对使用本工具造成的任何损失或损害承担责任。
