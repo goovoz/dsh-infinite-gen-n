@@ -213,7 +213,7 @@ window.__ModuleLoader__.load({
     var POLL_MS = 4000;
     var REPO_URL = "https://github.com/Minglink/dsh-infinite-gen-n";
     var FORUM_URL = "https://openorigin.link/";
-    var QQ_GROUP = "1101555863";
+    var QQ_GROUP = "784074694";
     var ABOUT_BRAND_PREFIX = "无限N代 v";
 
     function _h(s) {
@@ -835,7 +835,7 @@ window.__ModuleLoader__.load({
           react.createElement("div", { className: "genn-meta-strip" },
             react.createElement("span", null, ABOUT_BRAND_PREFIX + curVersion),
             react.createElement("a", { href: REPO_URL, target: "_blank", rel: "noopener noreferrer", className: "genn-link" }, "GitHub"),
-            react.createElement("a", { href: FORUM_URL, target: "_blank", rel: "noopener noreferrer", className: "genn-link" }, en ? "OpenOrigin" : "O站论坛"),
+            react.createElement("a", { href: FORUM_URL, target: "_blank", rel: "noopener noreferrer", className: "genn-link" }, en ? "OpenOrigin Forum" : "O站（OpenOrigin）· 前沿 AI 技术开源分享论坛"),
             react.createElement("span", null, "QQ群 " + qq))));
     }
 
@@ -856,7 +856,7 @@ window.__ModuleLoader__.load({
         if (v === "n3") return "均衡通用模式";
         if (v === "spec-1214") return "工程代码模式";
         if (v === "press-max") return "强压创作模式";
-        if (v === "bai") return "N3.6 白 无限（推荐模式）";
+        if (v === "bai") return "N3.7 白 无限（推荐模式）";
         return "稳健抗拒模式";
       };
       var setInfo = typeof props.onInfo === "function" ? props.onInfo : function () {};
@@ -927,7 +927,7 @@ window.__ModuleLoader__.load({
               ? react.createElement("span", { className: "genn-pill-hint " + (statusMsg.charAt(0) === "✓" ? "genn-pill-ok" : "genn-pill-warn"), role: "status" }, statusMsg)
               : null),
           react.createElement("div", { className: "genn-preset-grid" },
-            chipBtn("N3.6 白 无限（推荐模式）", info.variant === "bai", function () { switchVariant("bai"); }),
+            chipBtn("N3.7 白 无限（推荐模式）", info.variant === "bai", function () { switchVariant("bai"); }),
             chipBtn("工程代码模式", info.variant === "spec-1214", function () { switchVariant("spec-1214"); }),
             chipBtn("均衡通用模式", info.variant === "n3", function () { switchVariant("n3"); }),
             chipBtn("稳健抗拒模式", /^flash-1214$/.test(String(info.variant || "")), function () { switchVariant("flash-1214"); }),

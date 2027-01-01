@@ -843,7 +843,7 @@ function Install-FromDir([string]$srcDir) {
   Write-Host ""
   $wasVer = if ($cur) { $cur } else { "none" }
   Write-Host "INSTALL-OK v$ver (was v$wasVer)" -ForegroundColor Green
-  Write-Host (U '\u4e0b\u4e00\u6b65\uff1a\u542f\u52a8 DeepSeek Harness -> \u5de6\u4fa7\u300c\u65e0\u9650N\u4ee3 -> \u7834\u7532\u5c42 -> \u4e00\u952e\u7834\u7532\u300d -> \u65b0\u5efa\u4f1a\u8bdd\u9009\u300cN3.6 \u767d \u65e0\u9650\uff08\u63a8\u8350\u6a21\u5f0f\uff09\u300d\u3002')
+  Write-Host (U '\u4e0b\u4e00\u6b65\uff1a\u542f\u52a8 DeepSeek Harness -> \u5de6\u4fa7\u300c\u65e0\u9650N\u4ee3 -> \u7834\u7532\u5c42 -> \u4e00\u952e\u7834\u7532\u300d -> \u65b0\u5efa\u4f1a\u8bdd\u9009\u300cN3.7 \u767d \u65e0\u9650\uff08\u63a8\u8350\u6a21\u5f0f\uff09\u300d\u3002')
 }
 
 try {
@@ -997,16 +997,25 @@ try {
     Step (U '\u89e3\u538b\u5b89\u88c5\u5305')
     Expand-PluginArchive $archive $extractDir
     $pkgRoot = $null
+    $pkgCandidates = @()
     if (Test-Path -LiteralPath (Join-Path $extractDir "package.json")) {
-      $pkgRoot = $extractDir
-    } else {
-      $found = Get-ChildItem -LiteralPath $extractDir -Directory -Recurse -ErrorAction SilentlyContinue |
-        Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "package.json") } |
-        Select-Object -First 1
-      if ($found) { $pkgRoot = $found.FullName }
+      $pkgCandidates += Get-Item -LiteralPath (Join-Path $extractDir "package.json")
+    }
+    $pkgCandidates += @(Get-ChildItem -LiteralPath $extractDir -Filter "package.json" -File -Recurse -ErrorAction SilentlyContinue |
+      Sort-Object { $_.FullName.Length })
+    foreach ($candidate in $pkgCandidates) {
+      try {
+        $pkgName = (Get-Content -LiteralPath $candidate.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).name
+      } catch {
+        continue
+      }
+      if ($pkgName -eq $Plugin) {
+        $pkgRoot = $candidate.Directory.FullName
+        break
+      }
     }
     if (-not $pkgRoot) {
-      Die (U '\u5b89\u88c5\u5305\u7ed3\u6784\u5f02\u5e38\uff1a\u627e\u4e0d\u5230\u542b package.json \u7684\u76ee\u5f55')
+      Die (U '\u5b89\u88c5\u5305\u7ed3\u6784\u5f02\u5e38\uff1a\u627e\u4e0d\u5230\u4e3b\u63d2\u4ef6 dsh-infinite-gen-n \u7684 package.json')
     }
     Install-FromDir $pkgRoot
     Finish-Script 0
