@@ -9,6 +9,8 @@ window.__ModuleLoader__.load({
     Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 
     var react = require("react");
+    var tooltip = null;
+    try { tooltip = require("@deepseek-ai/dsh-client-ui-primitives/client").Tooltip || null; } catch (e) { tooltip = null; }
     var inject = ["slots"];
 
     var WORKBENCH_CSS = "[data-conversation-content]:has([data-genn-workbench]) [data-width-handle]{display:none !important}";
@@ -400,14 +402,15 @@ window.__ModuleLoader__.load({
         });
       }
 
-      return react.createElement(
+      // Use the host Tooltip primitive so this button matches the built-in message actions (fallback to native title on older DSH).
+      var rewindBtn = react.createElement(
         "button",
         {
           type: "button",
           className: "genn-rewind",
           disabled: busy,
           "data-genn-rewind": "1",
-          title: "撤回并重新编辑（Shift 撤回整轮）",
+          title: tooltip ? undefined : "撤回并重新编辑（Shift 撤回整轮）",
           "aria-label": "撤回并重新编辑",
           onClick: onRewindClick
         },
@@ -419,9 +422,25 @@ window.__ModuleLoader__.load({
         ),
         msg ? react.createElement("span", { className: "genn-rewind-msg" }, msg) : null
       );
+      return tooltip
+        ? react.createElement(tooltip, { label: "撤回并重新编辑（Shift 撤回整轮）", side: "bottom", disabled: busy }, rewindBtn)
+        : rewindBtn;
     }
 
     /* ---------------- Input Dock Status Pill ---------------- */
+
+    var BADGE_VIS_KEY = "genn_badge_visibility";
+    function readBadgeVisibility() {
+      try {
+        var v = window.localStorage && window.localStorage.getItem(BADGE_VIS_KEY);
+        if (v === "hide" || v === "hide-off" || v === "show") return v;
+      } catch (e) {}
+      return "show";
+    }
+    function writeBadgeVisibility(v) {
+      try { if (window.localStorage) window.localStorage.setItem(BADGE_VIS_KEY, v); } catch (e) {}
+      try { window.dispatchEvent(new CustomEvent("genn:badge-vis", { detail: v })); } catch (e) {}
+    }
 
     function ArmorDock(props) {
       var useProjection = typeof props.useProjection === "function" ? props.useProjection : undefined;
@@ -444,6 +463,19 @@ window.__ModuleLoader__.load({
       var flashUntilRef = react.useRef(0);
       var tickPair = react.useState(0);
       var setTick = tickPair[1];
+      var badgeVisPair = react.useState(readBadgeVisibility);
+      var badgeVis = badgeVisPair[0];
+      var setBadgeVis = badgeVisPair[1];
+
+      react.useEffect(function () {
+        var syncVis = function () { setBadgeVis(readBadgeVisibility()); };
+        try { window.addEventListener("genn:badge-vis", syncVis); } catch (e) {}
+        try { window.addEventListener("storage", syncVis); } catch (e) {}
+        return function () {
+          try { window.removeEventListener("genn:badge-vis", syncVis); } catch (e) {}
+          try { window.removeEventListener("storage", syncVis); } catch (e) {}
+        };
+      }, []);
 
       react.useEffect(function () {
         var alive = true;
@@ -520,6 +552,7 @@ window.__ModuleLoader__.load({
             : "点击切换为全部会话生效") +
         "\nAI技术交流论坛: " + FORUM_URL;
       if (!_brandIntact() || _h(title.slice(-FORUM_URL.length)) !== 3165607967) return null;
+      if (badgeVis === "hide" || (badgeVis === "hide-off" && !active && !hostBroken)) return null;
 
       return react.createElement(
         "div",
@@ -845,6 +878,9 @@ window.__ModuleLoader__.load({
       var msgPair = react.useState(null);
       var statusMsg = msgPair[0];
       var setStatusMsg = msgPair[1];
+      var badgeVisPair = react.useState(readBadgeVisibility);
+      var badgeVis = badgeVisPair[0];
+      var setBadgeVis = badgeVisPair[1];
       if (!info) {
         return react.createElement("p", { className: "genn-loading " + MUTED }, en ? "Loading…" : "读取中…");
       }
@@ -856,7 +892,7 @@ window.__ModuleLoader__.load({
         if (v === "n3") return "均衡通用模式";
         if (v === "spec-1214") return "工程代码模式";
         if (v === "press-max") return "强压创作模式";
-        if (v === "bai") return "N3.7 白 无限（推荐模式）";
+        if (v === "bai") return "N3.7.1 白 无限（推荐模式）";
         return "稳健抗拒模式";
       };
       var setInfo = typeof props.onInfo === "function" ? props.onInfo : function () {};
@@ -927,7 +963,7 @@ window.__ModuleLoader__.load({
               ? react.createElement("span", { className: "genn-pill-hint " + (statusMsg.charAt(0) === "✓" ? "genn-pill-ok" : "genn-pill-warn"), role: "status" }, statusMsg)
               : null),
           react.createElement("div", { className: "genn-preset-grid" },
-            chipBtn("N3.7 白 无限（推荐模式）", info.variant === "bai", function () { switchVariant("bai"); }),
+            chipBtn("N3.7.1 白 无限（推荐模式）", info.variant === "bai", function () { switchVariant("bai"); }),
             chipBtn("工程代码模式", info.variant === "spec-1214", function () { switchVariant("spec-1214"); }),
             chipBtn("均衡通用模式", info.variant === "n3", function () { switchVariant("n3"); }),
             chipBtn("稳健抗拒模式", /^flash-1214$/.test(String(info.variant || "")), function () { switchVariant("flash-1214"); }),
@@ -948,7 +984,13 @@ window.__ModuleLoader__.load({
             react.createElement("span", { className: "genn-control-label" }, en ? "Off Fallback" : "降 Off 兜底"),
             react.createElement("div", { className: "genn-segmented", "data-genn-off-rescue": offRescueOn ? "on" : "off" },
               segBtn(en ? "Off" : "关闭", !offRescueOn, function () { switchOffRescue(false); }),
-              segBtn(en ? "On" : "开启", offRescueOn, function () { switchOffRescue(true); })))),
+              segBtn(en ? "On" : "开启", offRescueOn, function () { switchOffRescue(true); }))),
+          react.createElement("div", { className: "genn-control-row", "data-genn-badge-vis-card": "1" },
+            react.createElement("span", { className: "genn-control-label" }, en ? "Status Pill" : "状态标签"),
+            react.createElement("div", { className: "genn-segmented", "data-genn-badge-vis": badgeVis },
+              segBtn(en ? "Show" : "显示", badgeVis === "show", function () { setBadgeVis("show"); writeBadgeVisibility("show"); flashStatus("✓ 显示状态标签"); }),
+              segBtn(en ? "Hide Idle" : "未启用隐藏", badgeVis === "hide-off", function () { setBadgeVis("hide-off"); writeBadgeVisibility("hide-off"); flashStatus("✓ 未启用时隐藏"); }),
+              segBtn(en ? "Hide" : "全部隐藏", badgeVis === "hide", function () { setBadgeVis("hide"); writeBadgeVisibility("hide"); flashStatus("✓ 隐藏状态标签"); })))),
         react.createElement("div", { className: CARD },
           react.createElement("div", { className: "genn-row-between genn-section-head" },
             react.createElement("p", { className: TITLE }, en ? "Live Telemetry" : "实时遥测"),

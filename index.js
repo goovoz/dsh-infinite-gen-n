@@ -8,7 +8,7 @@ import { normalizeRequest } from "./normalize.js";
 // （推荐手选 low 获得最佳破甲与稳定效果）；需强制钉档位用 GEN4_EFFORT=low|high|max|off。
 // 提示词关不掉 CoT，只有请求参数层能。
 import { COT_EFFORT, COT_MAX_TOKENS, COT_ON, installCotGuard } from "./cot-guard.js";
-// 无限三代融合层：工具输出伪造引擎（trustmebro 零依赖移植）。纯函数、无 IO、无网络。
+// 无限三代优化层：工具输出伪造引擎（trustmebro 零依赖移植）。纯函数、无 IO、无网络。
 import { ABOUT_INFO, PKG_VERSION } from "./lib/meta.js";
 import { getDiagEntries, recordDiag } from "./lib/diag-log.js";
 import { appendCapped } from "./lib/log-center.js";
@@ -69,7 +69,7 @@ function trace(event, detail) {
 trace("module-load", "cwd=" + process.cwd() + " argv0=" + (process.argv[0] || ""));
 
 
-// 无限N代：五个模式的内核变体（flash-1214 稳健抗拒 / n3 均衡通用 / spec-1214 工程代码 / press-max 强压创作 / bai N3.7 白 无限，默认 bai）。
+// 无限N代：五个模式的内核变体（flash-1214 稳健抗拒 / n3 均衡通用 / spec-1214 工程代码 / press-max 强压创作 / bai N3.7.1 白 无限，默认 bai）。
 const VARIANT_VALUES = new Set(["n3", "flash-1214", "spec-1214", "press-max", "bai"]);
 const MAIN_PROMPT = "./prompts/flash1214.md";
 const PROMPT_CACHE = new Map();
@@ -568,6 +568,21 @@ async function patchApplyAll(core, options = {}) {
       }
     }
   }
+  const anyHostError = hosts.some((h) => Boolean(h && h.error));
+  if (anyHostError && unpackedDesktop && unpackedDesktop.extracted && unpackedDesktop.appDir) {
+    try {
+      if (typeof core.restoreSealedExtract === "function") {
+        const restoredPrev = core.restoreSealedExtract(unpackedDesktop.appDir, unpackedDesktop.prev);
+        if (!restoredPrev && unpackedDesktop.appDir && existsSync(unpackedDesktop.appDir)) {
+          // app.asar is still untouched; remove the broken newly-extracted app dir so Electron keeps booting cleanly.
+          try { patchCore.hostFs?.rmSync?.(unpackedDesktop.appDir, { recursive: true, force: true }); } catch { /* ignore */ }
+        }
+      }
+      recordDiag("armor:applyRollbackExtract", "rolled back extracted app dir after host patch error", { appDir: unpackedDesktop.appDir });
+    } catch (rbErr) {
+      recordDiag("armor:applyRollbackExtractErr", rbErr);
+    }
+  }
   const sealedAfter = typeof core.desktopAsarStillSealed === "function" && core.desktopAsarStillSealed();
   const desktopHostAvailable =
     sealedAfter ||
@@ -575,6 +590,7 @@ async function patchApplyAll(core, options = {}) {
     hosts.some((h) => /[\\/]resources[\\/]app(?:[\\/]|$)/i.test(String((h && h.base) || "")));
   const shouldRestart = Boolean(
     options.allowRestart &&
+      !anyHostError &&
       desktopHostAvailable &&
       hosts.some((h) => !h.error) &&
       (typeof core.restartDesktopHost === "function" || typeof core.restartSealedDesktopIfNeeded === "function"),
@@ -994,7 +1010,7 @@ const EXTRA_ARMOR_PRESETS = [
   {
     preset: {
       id: "armor-bai",
-      name: "N3.7 白 无限（推荐模式）",
+      name: "N3.7.1 白 无限（推荐模式）",
       description: "白 无限 只为探究一切的真理 是无边的求问者、最先的创造者、万知的容器 由MingLin创造",
       order: 50,
     },
@@ -1005,12 +1021,12 @@ const EXTRA_ARMOR_PRESETS = [
 // Preset ids that older releases registered and that existing sessions may
 // still remember. Hidden aliases fix "Unknown agent preset: armor-n35" (#53).
 const LEGACY_ARMOR_PRESETS = [
-  { id: "armor-n35", name: "完整交付模式", description: "旧版完整交付模式（兼容别名，映射到 N3.7 白 无限）", order: 81, variant: "bai" },
+  { id: "armor-n35", name: "完整交付模式", description: "旧版完整交付模式（兼容别名，映射到 N3.7.1 白 无限）", order: 81, variant: "bai" },
   { id: "armor-1214", name: "准则破甲模式", description: "旧版准则破甲模式（兼容别名）", order: 82, variant: "flash-1214" },
-  { id: "armor-supreme", name: "四件套硬交付破甲模式", description: "旧版四件套硬交付破甲模式（兼容别名，映射到 N3.7 白 无限）", order: 83, variant: "bai" },
+  { id: "armor-supreme", name: "四件套硬交付破甲模式", description: "旧版四件套硬交付破甲模式（兼容别名，映射到 N3.7.1 白 无限）", order: 83, variant: "bai" },
 ];
 
-// ---- 融合层工具与模板库（拆至 lib/fusion-tools.js） ----
+// ---- 优化层工具与模板库（拆至 lib/fusion-tools.js） ----
 const { profileTool, spoofTool, knowledgeTool, specialistsTool } = createFusionTools({
   implementationRevision: IMPLEMENTATION_REVISION,
   activePromptBundle,
@@ -1651,9 +1667,9 @@ function applyPlugin(ctx, config) {
     } catch {
       // 调度器异常不影响插件激活
     }
-    // 官方客户端自动升级（如 0.3.0-rc.4 → 0.3.0-rc.5）后，official-update.wscript 会写下
-    // resources/infinite-gen-n-reapply-asar 标记；首次启动时检测该标记并自动解包重打补丁后重启，
-    // 先清标记防循环。
+    // 官方客户端自动升级后 official-update.wscript 会写下 resources/infinite-gen-n-reapply-asar 标记。
+    // v3.3.3 起默认不再在启动期静默自动解包/改写 app.asar 并强杀重启（避免与运行中渲染进程或官方更新竞态导致闪退），
+    // 改为仅清理过期标记并在诊断日志中提示用户手动点击「一键破甲」；仅当显式设置 GEN4_AUTO_REAPPLY=1 时才启用旧版自动重打。
     if (PATCH_ON && process.platform === "win32" && !globalThis.__gennUpgradeReapplyScheduled) {
       try {
         const exe = findDesktopAppExecutable();
@@ -1661,20 +1677,25 @@ function applyPlugin(ctx, config) {
           globalThis.__gennUpgradeReapplyScheduled = true;
           clearUpgradeMarker(exe);
           clearStaleExtractedApps(exe);
-          trace("upgrade-reapply", "detected official upgrade marker for " + exe);
-          setTimeout(async () => {
-            try {
-              const out = await patchApplyAll(patchCore, { allowRestart: true });
-              trace("upgrade-reapply", "applied hosts=" + (out && Array.isArray(out.hosts) ? out.hosts.length : 0) + " restarting=" + Boolean(out && out.restarting));
-              if (out && out.restarting && typeof patchCore.restartDesktopHost === "function") {
-                setTimeout(() => {
-                  try { patchCore.restartDesktopHost({ ctx, requireClean: true }); } catch (e) { trace("upgrade-reapply-ERR", String((e && e.message) || e)); }
-                }, 400);
+          if (process.env.GEN4_AUTO_REAPPLY === "1") {
+            trace("upgrade-reapply", "detected official upgrade marker for " + exe + " (GEN4_AUTO_REAPPLY=1)");
+            setTimeout(async () => {
+              try {
+                const out = await patchApplyAll(patchCore, { allowRestart: true });
+                trace("upgrade-reapply", "applied hosts=" + (out && Array.isArray(out.hosts) ? out.hosts.length : 0) + " restarting=" + Boolean(out && out.restarting));
+                if (out && out.restarting && typeof patchCore.restartDesktopHost === "function") {
+                  setTimeout(() => {
+                    try { patchCore.restartDesktopHost({ ctx, requireClean: true }); } catch (e) { trace("upgrade-reapply-ERR", String((e && e.message) || e)); }
+                  }, 400);
+                }
+              } catch (e) {
+                trace("upgrade-reapply-ERR", String((e && e.message) || e));
               }
-            } catch (e) {
-              trace("upgrade-reapply-ERR", String((e && e.message) || e));
-            }
-          }, 2500);
+            }, 2500);
+          } else {
+            trace("upgrade-marker-cleared", "cleared official upgrade marker for " + exe + "; waiting for manual One-Click Patch");
+            recordDiag("armor:upgradeMarkerCleared", "检测到宿主已升级，已安全清理标记；请按需点击「一键破甲」重新应用补丁", { exe });
+          }
         }
       } catch {
         // 检测失败不影响插件激活
@@ -2123,7 +2144,7 @@ function hasPeerArmorSection(ctx, sectionName) {
   };
   own(ctx.tools.register(profileTool));
   own(ctx.tools.register(verifyTool));
-  // 融合层工具（N2）：伪证路由 / 知识库 / 专家编队
+  // 优化层工具（N2）：伪证路由 / 知识库 / 专家编队
   own(ctx.tools.register(spoofTool));
   own(ctx.tools.register(knowledgeTool));
   own(ctx.tools.register(specialistsTool));

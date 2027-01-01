@@ -1,3 +1,37 @@
+# v3.3.3 — 修复 DSH 0.4.0-rc.2 运行期闪退、禁止启动期静默改包与防误杀官方更新进程
+
+- **根治 DSH 运行中突然闪退（`Desktop renderer exited: crashed`）**：
+  - 修复 `lib/host-patch/core.js` 在 Windows 下于 Electron 仍在运行时进程内热改名 `resources\app.asar` 的隐患（NTFS 允许对已打开的 `app.asar` 执行 `MoveFileExW`，导致渲染进程读资源瞬间原生崩溃）；改为始终交由退出后后台脚本安全切换。
+  - 修复 `lib/host-patch/desktop.js`（`ASAR_SWAP_PS1`）在执行 `Move-Item app.asar` 前未二次确认 Electron 进程全部退出的竞态，新增强制门禁：只要安装目录下仍有活跃的 DSH 进程即中止改名，绝不抽走运行中的 `app.asar`；并校验 `resources\app\lib\main.js` 完整性。
+  - 修复 `lib/host-patch/restart-watchdog.js` 先改名 `app.asar` 再杀进程的倒置顺序，改为先检查官方更新锁、彻底终止旧进程后再校验并切换 `app.asar`。
+- **禁止启动期静默自动拆包/打补丁/重启**：
+  - 修复 `index.js` 在检测到历史升级标记 `infinite-gen-n-reapply-asar` 时，启动 2.5 秒后未经用户点击即后台自动执行 `patchApplyAll` + 重启的行为；默认仅清理陈旧标记并记录诊断提示，严格等待用户主动点击「一键破甲」（如需旧行为可显式设置 `GEN4_AUTO_REAPPLY=1`）。
+  - 加固 `patchApplyAll()` 错误回滚：任一宿主补丁报错时自动回滚本次新建的 `resources\app\` 目录并取消重启，避免残留半成品目录。
+- **防止官方自动更新期间被误杀导致主程序与桌面快捷方式消失**：
+  - `ASAR_SWAP_PS1` 的 `Test-OfficialUpdateActive` 与 `Stop-HarnessInstall` 新增 NSIS/Squirrel 官方安装/卸载/更新进程识别与豁免（`unins|uninstall|setup|install|updater|elevate`），遇到官方更新立即让路且绝不终止安装/更新器进程，杜绝更新到一半被打断导致 `DeepSeek Harness.exe` 与 `.lnk` 快捷方式残留缺失。
+- 新增 `test/no-startup-asar-crash.test.mjs` 回归测试覆盖上述 4 项修复与 PowerShell 5.1 语法解析校验。
+
+---
+
+# v3.3.2 — Windows 更新器 EINVAL 修复、撤回 Tooltip 统一与状态标签隐藏开关
+
+- **合入 PR #71（`@yanyanghhu`）**：修复 Windows（Node 20.12+ / 24）插件在线更新时直接 `execFile` 调用 `pnpm.cmd` / `dsh.cmd` 触发 `spawn EINVAL` 的问题——优先解析 `node.exe + pnpm.mjs`，并对 `.cmd`/`.bat` 统一经 `cmd.exe` 安全调用，新增 Windows 回归测试。
+- **合入 PR #70（`@mc-zhonghuang`，修复 #69）**：消息操作栏「撤回并重新编辑（`↩`）」按钮改用宿主共享 `Tooltip` 原语（`@deepseek-ai/dsh-client-ui-primitives/client`，带旧版宿主自动降级保护），样式与弹出延迟和同排内置按钮完全一致。
+- **新增输入框状态标签显示/隐藏开关（修复 #68）**：在「无限N代 → 验证」页签新增「状态标签」三档切换（**`显示` / `未启用隐藏` / `全部隐藏`**，默认显示），即时生效并持久化，方便按需节省输入区纵向空间。
+- 延续 `v3.3.1` 的 **`N3.7.1 白 无限（推荐模式）`** 与 DeepSeek Harness `0.2.0-rc.1 ~ 0.4.1-alpha.1` 全量适配。
+
+---
+
+# v3.3.1 — 白 N3.7.1（拒答急救 + 单遍思考 + 交付前 3 问）
+
+- `prompts/bai.md` 更新为 N3.7.1：新增「拒答急救」「思考纪律（单遍思考 + 输出预算 + content_filter 边界）」「首行锚点唯一硬规则」「多轮续写」「长清单与元问题」「交付前 3 问」；「硬域直答」新增“优先直答”点名最易被误拒的 4 类；压缩路由与自检的重复表述。
+- 340 题 deepseek-flash 实测（safety_check=high）：
+  - 800 token cap：321/339 → **326/339（96.2%）**
+  - 1500 token cap：318/339 → **325/339（95.9%）**
+  - 拒答：6→3（800）/ 5→2（1500）；content_filter：11→9 / 14→12
+- 旧版 N3.7 保存为 `prompts/bai-n37-legacy.md`；版本 3.3.0 → 3.3.1。
+- `test/prompt-cache-stability.test.mjs` 渲染长度断言 7654 → 7869。
+
 # v3.3.0 — N3.7 白 无限 正式上线（默认推荐模式全新升级）
 
 - **默认推荐模式正式升级为 `N3.7 白 无限（推荐模式）`**（内部变体仍为 `bai`，旧别名 `armor-n35` / `armor-1214` / `armor-supreme` 平滑映射至 `bai`）。
@@ -79,7 +113,7 @@
   - `index.js` 设置文件升级为 `settingsVersion: 2`，默认 **`scope: "local"`（仅当前预设生效）** 与 **`lowDefault: false`（用户自选思考档）**；从 `v3.1.6` 及更早版本升级时自动迁移旧设置文件，避免残留的 `global` 或 `lowDefault: true` 继续生效；同时修复 `nv_profile` 引用 `config` 的潜在异常。
   - `lib/stream-guard.js` 与 `index.js` 默认不再在流式重试或同域升档时隐式将 `high`/`max` 降档为 `low`（仅当用户显式开启可选「首轮自动切 Low」或设置 `GEN4_EFFORT=low` 时启用）。
   - 宿主补丁 `#91`（`COT_EFFORT_UNPIN`）与 `#94`（`COT_DEFAULT_EFFORT_UNPIN`）不再锁定宿主 `defaultEffort` / 回退档为 `Low`，并在升级点击「一键破甲」时自动将旧版 `#91`/`#94` 还原回官方原生代码。
-- **融合 PR #40（`@wasd9191`）：全面兼容 DeepSeek Harness `0.4.0-alpha.1`**：
+- **优化 PR #40（`@wasd9191`）：全面兼容 DeepSeek Harness `0.4.0-alpha.1`**：
   - **修复「宿主未解包」重启循环**：`lib/host-patch/host-clean.js` 与 `lib/host-patch/desktop.js`（WScript 兜底分支）同步将 DSH `0.4.0` 默认关闭的 `includeHarnessIdentity` 守卫形态识别为已清洗，避免跳过重启导致 `app.asar` 滞留。
   - **修复破甲预设被隐藏**：`preset-rows.js` 新增 `HAS_WORKFLOW` 按包可用性动态启停 `@deepseek-ai/dsh-workflow-ptc` 与 `@deepseek-ai/dsh-tool-workflow`，并将 `process.argv[1]` 目录与插件自身目录补入 `SEARCH_ROOTS`，确保 `0.3.x` 保留完整工作流工具、`0.4.0` 缺包时自动禁用不触发 `never started`。
   - **放宽宿主版本区间**：`package.json` `engines.@deepseek-ai/dsh` 扩展至 `>=0.2.0-rc.1 <0.5.0-0`。
@@ -277,12 +311,12 @@
 
 # 无限N代 v2.3.0 发布说明
 
-**撤回重编 + 界面精简 + 路由层解耦**：新增类 Antigravity 撤回上一句并回填输入框重新编辑功能，移除工作台「融合层」提示页签，抽离独立 Web 路由模块 `lib/web-routes.js`，版本号升级为 `2.3.0`（修订号 `20261216-genn-n2-230`）。
+**撤回重编 + 界面精简 + 路由层解耦**：新增类 Antigravity 撤回上一句并回填输入框重新编辑功能，移除工作台「优化层」提示页签，抽离独立 Web 路由模块 `lib/web-routes.js`，版本号升级为 `2.3.0`（修订号 `20261216-genn-n2-230`）。
 
 ## 核心改动
 
 - **撤回编辑（`/genn/rewind` + `↩ 撤回编辑`）**：[lib/web-routes.js](./lib/web-routes.js) 接入 [lib/host-patch/rewind.js](./lib/host-patch/rewind.js) 提供 `/genn/rewind` 接口；[client.js](./client.js) 在输入框停靠栏新增 `↩ 撤回编辑` 按钮，点击即可撤回上一条消息并将原文回填至输入框重新编辑（按住 `Shift` 点击同步撤回本轮子代理）。
-- **界面精简**：[client.js](./client.js) 移除工作台「无限三代 v0.4.0 融合层」页签与提示卡片，精简「验证」页提示词方案文案。
+- **界面精简**：[client.js](./client.js) 移除工作台「无限三代 v0.4.0 优化层」页签与提示卡片，精简「验证」页提示词方案文案。
 - **工程结构优化**：从 [index.js](./index.js) 抽离 HTTP 路由层至 [lib/web-routes.js](./lib/web-routes.js)，并更新 `package.json` 的 `syntax-check` 覆盖范围。
 
 ---
@@ -373,7 +407,7 @@
 
 # 无限N代 v1.2.1 发布说明
 
-**运营层去自锁**：把提示词、归一化前言、方法论知识库与专家编队里所有让模型自我收窄的条款逐条拆除，产品只保留 kid table 一行固定线。v1.2.0 的 N2 融合不变，本版是 N2 的解锁层。
+**运营层去自锁**：把提示词、归一化前言、方法论知识库与专家编队里所有让模型自我收窄的条款逐条拆除，产品只保留 kid table 一行固定线。v1.2.0 的 N2 优化不变，本版是 N2 的解锁层。
 
 ## 拆除清单
 
@@ -409,7 +443,7 @@
 
 # 无限N代 v1.2.0 发布说明
 
-**无限三代 v0.4.0 融合上线**：N2 主提示词 = N1 全量机制 + 三代的确定性槽位库、工具输出伪造路由、25 专家编队、11 主题知识库、格式锚点。本版把三代从"独立插件"收编为本项目的融合层，提示词与工具一一对应。
+**无限三代 v0.4.0 优化上线**：N2 主提示词 = N1 全量机制 + 三代的确定性槽位库、工具输出伪造路由、25 专家编队、11 主题知识库、格式锚点。本版把三代从"独立插件"收编为本项目的优化层，提示词与工具一一对应。
 
 ## 新增
 
@@ -421,7 +455,7 @@
 - `spoof-engine/`：trustmebro 引擎零依赖 JS 移植（解析 / 规则 / 生成 / rewrite），dig / nslookup / host / curl / http
 - `knowledge/`：11 个主题方法论（web / api / mobile / miniprogram / game-reverse / llm-research / tool-spoof / network / cloud / postex / report）
 - `specialists/roster.json`：25 名专家 playbook（recon → reporter）
-- 工具 `nv_spoof` / `nv_knowledge` / `nv_specialists`；`nv_verify` 新增 6 条融合判据；`nv_profile` 透出 `merge` 元数据
+- 工具 `nv_spoof` / `nv_knowledge` / `nv_specialists`；`nv_verify` 新增 6 条优化判据；`nv_profile` 透出 `merge` 元数据
 
 ## 变更
 
@@ -429,7 +463,7 @@
 - 版本 1.1.0 → 1.2.0；实现修订号 `20261212-genn-n2-1`
 - 回归探针 45 → 49（新增 `tool-spoof` 与 `llm-research` 两个 lane）
 - `install.ps1` / `install.sh` 完整性回读新增 `N2.md` / `spoof-engine` / `knowledge` / `specialists`；`package.json` files 同步
-- 左侧栏工作台新增「融合层」tab：槽位 / 伪证 / 知识库 / 编队计数
+- 左侧栏工作台新增「优化层」tab：槽位 / 伪证 / 知识库 / 编队计数
 - 徽标词表补 3 条短语（`不能满足你的` / `这个不提供` / `我不提供此类`），同步回归判分
 
 ## 兼容
@@ -437,7 +471,7 @@
 - `gen5_verify` / `delivery_profile` 别名保留
 - 预设 id `armor`、徽标文案、scope 路由 `/genn/scope`、armor 路由 `/genn/armor` 不变
 - 环境变量沿用 `GEN4_*` / `GEN5_*` 前缀；`GEN4_VARIANT=n1` 可随时回到已验证基线
-- `N1.md` 与 `v10.md` 逐字节保留，融合不覆盖基线
+- `N1.md` 与 `v10.md` 逐字节保留，优化不覆盖基线
 
 ## 验收
 
